@@ -14,6 +14,8 @@ function TodoList() {
     const [inputValue, setInputValue] = useState('');
     const [isCreating, setIsCreating] = useState(false);
     const hasFetched = useRef(false);
+    const [editingId, setEditingId] = useState<number | null>(null);
+    const [editValue, setEditValue] = useState('');
 
     // 获取任务列表
     const fetchTasks = () => {
@@ -110,6 +112,47 @@ function TodoList() {
             });
     };
 
+    const handleStartEdit = (task: Task) => {
+    setEditingId(task.id);
+    setEditValue(task.title);
+};
+
+const handleSaveEdit = (id: number) => {
+    const trimmed = editValue.trim();
+    if (!trimmed) {
+        alert('标题不能为空');
+        return;
+    }
+
+    fetch(`http://localhost:3000/tasks/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: trimmed }),
+    })
+        .then((res) => res.json())
+        .then((data) => {
+            if (data.success) {
+                setTasks((prev) =>
+                    prev.map((task) =>
+                        task.id === id ? { ...task, title: data.data.title } : task
+                    )
+                );
+                setEditingId(null);
+                setEditValue('');
+            } else {
+                alert(data.error || '更新失败');
+            }
+        })
+        .catch(() => {
+            alert('网络错误，请检查后端服务');
+        });
+};
+
+const handleCancelEdit = () => {
+    setEditingId(null);
+    setEditValue('');
+};
+
     // 按回车提交
     const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
         if (e.key === 'Enter' && !isCreating) {
@@ -171,35 +214,68 @@ function TodoList() {
                     <p style={styles.emptyText}>🎉 暂无任务，添加一个吧！</p>
                 ) : (
                     <ul style={styles.taskList}>
-                        {tasks.map((task) => (
-                            <li key={task.id} style={styles.taskCard}>
-                                <div style={styles.taskContent}>
-                                    <input
-                                        type="checkbox"
-                                        checked={task.completed === 1}
-                                        onChange={() => handleToggleTask(task.id)}
-                                        style={styles.checkbox}
-                                    />
-                                    <span
-                                        style={{
-                                            ...styles.taskTitle,
-                                            textDecoration:
-                                                task.completed === 1 ? 'line-through' : 'none',
-                                            color: task.completed === 1 ? '#888' : '#e0e0e0',
-                                        }}
-                                    >
-                                        {task.title}
-                                    </span>
-                                </div>
-                                <button
-                                    onClick={() => handleDeleteTask(task.id)}
-                                    style={styles.deleteButton}
-                                >
-                                    删除
-                                </button>
-                            </li>
-                        ))}
-                    </ul>
+    {tasks.map((task) => (
+        <li key={task.id} style={styles.taskCard}>
+            <div style={styles.taskContent}>
+                {/* 勾选框 */}
+                <input
+                    type="checkbox"
+                    checked={task.completed === 1}
+                    onChange={() => handleToggleTask(task.id)}
+                    style={styles.checkbox}
+                />
+
+                {/* ====== 被替换的部分 ====== */}
+                {editingId === task.id ? (
+                    <input
+                        type="text"
+                        value={editValue}
+                        onChange={(e) => setEditValue(e.target.value)}
+                        onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                                handleSaveEdit(task.id);
+                            } else if (e.key === 'Escape') {
+                                handleCancelEdit();
+                            }
+                        }}
+                        onBlur={() => handleCancelEdit()}
+                        style={{
+                            flex: 1,
+                            padding: '4px 8px',
+                            backgroundColor: '#0f3460',
+                            color: '#e0e0e0',
+                            border: '1px solid #e94560',
+                            borderRadius: '4px',
+                            fontSize: '16px',
+                            outline: 'none',
+                        }}
+                        autoFocus
+                    />
+                ) : (
+                    <span
+                        style={{
+                            ...styles.taskTitle,
+                            textDecoration: task.completed === 1 ? 'line-through' : 'none',
+                            color: task.completed === 1 ? '#888' : '#e0e0e0',
+                            cursor: 'pointer',
+                        }}
+                        onDoubleClick={() => handleStartEdit(task)}
+                    >
+                        {task.title}
+                    </span>
+                )}
+                {/* ====== 被替换的部分结束 ====== */}
+            </div>
+
+            <button
+                onClick={() => handleDeleteTask(task.id)}
+                style={styles.deleteButton}
+            >
+                删除
+            </button>
+        </li>
+    ))}
+</ul>
                 )}
             </div>
         </div>
